@@ -222,6 +222,9 @@
                 sessionStorage.clear();
             } catch (e) {}
 
+            // Ensure no account is auto-opened when income.html opens
+            activeAccountId = "";
+
             await fetchSavedFilterFromFirebase();
             await fetchAccountsFromFirebase();
             await fetchDataFromFirebase();
@@ -260,6 +263,8 @@
                 if (monthSelect) {
                     monthSelect.value = selectedMonthFilter;
                 }
+
+                populateYearFilterOptions();
             } catch (error) {
                 console.error("Error fetching saved filter from Firebase: ", error);
             }
@@ -386,7 +391,7 @@
                 accountsData = accountsData.filter(acc => acc.id !== accountIdToRemove);
                 applicationData = applicationData.filter(item => item.accountId !== accountIdToRemove);
 
-                activeAccountId = accountsData.length > 0 ? accountsData[0].id : "";
+                activeAccountId = "";
 
                 populateAccountDropdown();
                 updateActiveAccountBanner();
@@ -399,7 +404,7 @@
             }
         }
 
-        // Fetch accounts directly from Firebase
+        // Fetch accounts directly from Firebase (no account auto-selected on initial load)
         async function fetchAccountsFromFirebase() {
             try {
                 const querySnapshot = await window.getDocs(window.collection(window.db, ACCOUNTS_COLLECTION));
@@ -411,10 +416,8 @@
                     });
                 });
 
-                if (!activeAccountId && accountsData.length > 0) {
-                    activeAccountId = accountsData[0].id;
-                } else if (activeAccountId && !accountsData.some(acc => acc.id === activeAccountId)) {
-                    activeAccountId = accountsData.length > 0 ? accountsData[0].id : "";
+                if (activeAccountId && !accountsData.some(acc => acc.id === activeAccountId)) {
+                    activeAccountId = "";
                 }
 
                 populateAccountDropdown();
@@ -440,9 +443,10 @@
             });
         }
 
-        // Handle Account Switch
+        // Handle Account Switch (opens selected account using saved Month & Year from Firebase)
         function handleAccountChange() {
             activeAccountId = document.getElementById('accountFilter').value;
+            document.getElementById('monthFilter').value = selectedMonthFilter;
             updateActiveAccountBanner();
             calculateGlobalBalances();
             populateYearFilterOptions();
@@ -470,7 +474,7 @@
             return applicationData.filter(item => item.accountId === activeAccountId);
         }
 
-        // Populate Year Dropdown dynamically + current year (scoped to active account)
+        // Populate Year Dropdown dynamically + current year (scoped to active account + saved year)
         function populateYearFilterOptions() {
             const yearSelect = document.getElementById('yearFilter');
             const accountEntries = getActiveAccountEntries();
@@ -788,7 +792,7 @@
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="6" class="text-center text-gray-600 py-6 font-medium">
-                            Please click "Create Account" to create a profile and start entering data.
+                            Please select an account from "Account" dropdown or click "Create Account" to view data.
                         </td>
                     </tr>
                 `;
