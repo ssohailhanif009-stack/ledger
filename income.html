@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OTHER INCOME SOURCE</title>
+    <!-- Tailwind CSS for clean layout, matching saving.html theme -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-size: 13px;
+        }
+        /* Official Navy Blue / MS Word style simple table */
+        table.ms-word-table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+        table.ms-word-table th, table.ms-word-table td {
+            border: 1px solid #1e3a8a;
+            padding: 8px 10px;
+            text-align: left;
+        }
+        /* Sticky Header CSS */
+        table.ms-word-table th {
+            background-color: #1e3a8a;
+            color: white;
+            text-transform: uppercase;
+            font-size: 12px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        /* Locked input styling */
+        input[readonly] {
+            background-color: #f3f4f6;
+            color: #1f2937;
+            cursor: not-allowed;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body class="bg-white text-gray-900 p-4 md:p-6">
+
+    <div class="max-w-7xl mx-auto">
+        <!-- Main Heading with Navy Blue Shade & Back Button -->
+        <div class="relative mb-6 bg-blue-900 text-white py-3 px-4 rounded shadow flex items-center justify-between">
+            <a href="index.html" onclick="history.back(); return false;" class="hidden md:inline-block bg-white text-blue-900 px-3 py-1 text-xs font-bold uppercase rounded hover:bg-gray-200 transition">
+                &larr; Back
+            </a>
+            
+            <h1 class="text-center text-xl font-bold uppercase tracking-wide flex-1">
+                OTHER INCOME SOURCE
+            </h1>
+            
+            <!-- Spacer to align title center on desktop -->
+            <div class="hidden md:block w-16"></div>
+        </div>
+
+        <!-- Top Controls: Account Selection, Create Account, Month & Year Filters & Actions -->
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-4 bg-blue-50 p-3 border border-blue-900 rounded">
+            <div class="flex flex-wrap items-center gap-3">
+                <!-- Active Account Selector -->
+                <div class="flex items-center gap-1">
+                    <label for="accountFilter" class="font-bold text-xs uppercase text-blue-900">Account:</label>
+                    <select id="accountFilter" class="border border-blue-900 px-2 py-1 text-xs bg-white rounded font-semibold" onchange="handleAccountChange()">
+                        <option value="">-- Select Account --</option>
+                    </select>
+                </div>
+
+                <!-- Month Filter -->
+                <div class="flex items-center gap-1">
+                    <label for="monthFilter" class="font-bold text-xs uppercase text-blue-900">Month:</label>
+                    <select id="monthFilter" class="border border-blue-900 px-2 py-1 text-xs bg-white rounded font-semibold" onchange="handleFilterChange()">
+                        <option value="ALL">All Months</option>
+                        <option value="01">January</option>
+                        <option value="02">February</option>
+                        <option value="03">March</option>
+                        <option value="04">April</option>
+                        <option value="05">May</option>
+                        <option value="06">June</option>
+                        <option value="07">July</option>
+                        <option value="08">August</option>
+                        <option value="09">September</option>
+                        <option value="10">October</option>
+                        <option value="11">November</option>
+                        <option value="12">December</option>
+                    </select>
+                </div>
+
+                <!-- Year Filter -->
+                <div class="flex items-center gap-1">
+                    <label for="yearFilter" class="font-bold text-xs uppercase text-blue-900">Year:</label>
+                    <select id="yearFilter" class="border border-blue-900 px-2 py-1 text-xs bg-white rounded font-semibold" onchange="handleFilterChange()">
+                        <option value="ALL">All Years</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Create Account Button -->
+                <button onclick="openCreateAccountModal()" class="bg-blue-900 text-white px-4 py-1.5 text-xs uppercase font-semibold rounded hover:bg-blue-800 transition shadow-sm">
+                    Create Account
+                </button>
+                <!-- Download Word Button -->
+                <button onclick="downloadAsWord()" class="bg-green-700 text-white px-4 py-1.5 text-xs uppercase font-semibold rounded hover:bg-green-800 transition shadow-sm">
+                    Download Word
+                </button>
+                <!-- Create Row Button -->
+                <button onclick="addNewRowToFirebase()" class="bg-blue-900 text-white px-4 py-1.5 text-xs uppercase font-semibold rounded hover:bg-blue-800 transition shadow-sm">
+                    Create Row
+                </button>
+            </div>
+        </div>
+
+        <!-- Active Account Info Banner -->
+        <div id="activeAccountBanner" class="hidden mb-4 bg-white border border-blue-900 rounded px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div>
+                <span class="font-bold uppercase text-blue-900">Name:</span>
+                <span id="bannerAccountName" class="font-semibold text-gray-900 ml-1"></span>
+            </div>
+            <div>
+                <span class="font-bold uppercase text-blue-900">Source Of Income:</span>
+                <span id="bannerAccountSource" class="font-semibold text-gray-900 ml-1"></span>
+            </div>
+            <div>
+                <span class="font-bold uppercase text-blue-900">Creating Account Date:</span>
+                <span id="bannerAccountDate" class="font-semibold text-gray-900 ml-1"></span>
+            </div>
+        </div>
+
+        <!-- Table Container with mobile horizontal scroll -->
+        <div class="overflow-x-auto shadow-sm rounded border border-blue-900 max-h-[600px] overflow-y-auto">
+            <table class="ms-word-table" id="incomeTable">
+                <thead>
+                    <tr>
+                        <th style="min-width: 150px;">Date</th>
+                        <th style="min-width: 140px;">Amount Received</th>
+                        <th style="min-width: 120px;">Used</th>
+                        <th style="min-width: 120px;">Balance</th>
+                        <th style="min-width: 220px;">Remarks</th>
+                        <th class="text-center" style="min-width: 90px;">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <!-- Dynamic rows will be inserted here -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Create Account Modal -->
+    <div id="createAccountModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white border-2 border-blue-900 rounded shadow-lg w-full max-w-md overflow-hidden">
+            <div class="bg-blue-900 text-white px-4 py-3 flex items-center justify-between">
+                <h2 class="text-sm font-bold uppercase tracking-wide">Create Account</h2>
+                <button onclick="closeCreateAccountModal()" class="text-white hover:text-gray-200 font-bold text-base leading-none">&times;</button>
+            </div>
+            <form id="createAccountForm" onsubmit="saveNewAccount(event)" class="p-4 space-y-3 text-xs">
+                <div>
+                    <label for="accNameInput" class="block font-bold uppercase text-blue-900 mb-1">Name:</label>
+                    <input type="text" id="accNameInput" required placeholder="Enter full name" class="w-full border border-blue-900 rounded px-2.5 py-2 focus:outline-none">
+                </div>
+                <div>
+                    <label for="accSourceInput" class="block font-bold uppercase text-blue-900 mb-1">Source Of Income:</label>
+                    <input type="text" id="accSourceInput" required placeholder="e.g. Freelance, Business, Rent" class="w-full border border-blue-900 rounded px-2.5 py-2 focus:outline-none">
+                </div>
+                <div>
+                    <label for="accDateInput" class="block font-bold uppercase text-blue-900 mb-1">Creating Account Date:</label>
+                    <input type="date" id="accDateInput" required class="w-full border border-blue-900 rounded px-2.5 py-2 focus:outline-none">
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeCreateAccountModal()" class="px-3 py-1.5 border border-blue-900 text-blue-900 font-semibold uppercase rounded hover:bg-blue-50">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-4 py-1.5 bg-blue-900 text-white font-semibold uppercase rounded hover:bg-blue-800">
+                        Save Account
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Firebase SDK Integration & Firestore setup -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
+        import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBNDifUQOSYt_nQSeL_ZIxXhfNzTGQJGdA",
+            authDomain: "ledger-df7a0.firebaseapp.com",
+            projectId: "ledger-df7a0",
+            storageBucket: "ledger-df7a0.firebasestorage.app",
+            messagingSenderId: "854106995075",
+            appId: "1:854106995075:web:198b3702c4214197929eb6",
+            measurementId: "G-9C0C5XSD5K"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        window.db = db;
+        window.collection = collection;
+        window.getDocs = getDocs;
+        window.addDoc = addDoc;
+        window.updateDoc = updateDoc;
+        window.deleteDoc = deleteDoc;
+        window.doc = doc;
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            restoreSavedFilters();
+            await fetchAccountsFromFirebase();
+            await fetchDataFromFirebase();
+        });
+    </script>
+
+    <script>
+        let accountsData = [];
+        let applicationData = [];
+        let activeAccountId = localStorage.getItem('income_selectedAccount') || "";
+
+        const ACCOUNTS_COLLECTION = "otherIncomeAccounts";
+        const INCOME_COLLECTION = "otherIncomeData";
+
+        // Restore Month & Year from localStorage so it stays the same on refresh/reopen
+        function restoreSavedFilters() {
+            const savedMonth = localStorage.getItem('income_selectedMonth');
+            const savedYear = localStorage.getItem('income_selectedYear');
+
+            if (savedMonth) {
+                document.getElementById('monthFilter').value = savedMonth;
+            }
+            if (savedYear) {
+                document.getElementById('yearFilter').setAttribute('data-saved-year', savedYear);
+            }
+        }
+
+        // Save selected Month & Year to localStorage
+        function handleFilterChange() {
+            const selectedMonth = document.getElementById('monthFilter').value;
+            const selectedYear = document.getElementById('yearFilter').value;
+
+            localStorage.setItem('income_selectedMonth', selectedMonth);
+            localStorage.setItem('income_selectedYear', selectedYear);
+
+            loadTableData();
+        }
+
+        // Open Create Account Modal
+        function openCreateAccountModal() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            document.getElementById('accDateInput').value = `${yyyy}-${mm}-${dd}`;
+            document.getElementById('createAccountModal').classList.remove('hidden');
+            document.getElementById('createAccountModal').classList.add('flex');
+        }
+
+        // Close Create Account Modal
+        function closeCreateAccountModal() {
+            document.getElementById('createAccountModal').classList.add('hidden');
+            document.getElementById('createAccountModal').classList.remove('flex');
+            document.getElementById('createAccountForm').reset();
+        }
+
+        // Format YYYY-MM-DD to DD/MM/YYYY
+        function formatDateToDDMMYYYY(isoDateStr) {
+            if (!isoDateStr || !isoDateStr.includes('-')) return isoDateStr || '';
+            const parts = isoDateStr.split('-');
+            if (parts.length === 3) {
+                return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            }
+            return isoDateStr;
+        }
+
+        // Save new account to Firebase and switch to it
+        async function saveNewAccount(event) {
+            event.preventDefault();
+
+            const name = document.getElementById('accNameInput').value.trim();
+            const sourceOfIncome = document.getElementById('accSourceInput').value.trim();
+            const rawDate = document.getElementById('accDateInput').value.trim();
+            const creatingAccountDate = formatDateToDDMMYYYY(rawDate);
+
+            if (!name || !sourceOfIncome || !creatingAccountDate) return;
+
+            const newAccount = {
+                name,
+                sourceOfIncome,
+                creatingAccountDate
+            };
+
+            try {
+                const docRef = await window.addDoc(window.collection(window.db, ACCOUNTS_COLLECTION), newAccount);
+                newAccount.id = docRef.id;
+                accountsData.push(newAccount);
+
+                activeAccountId = docRef.id;
+                localStorage.setItem('income_selectedAccount', activeAccountId);
+
+                populateAccountDropdown();
+                updateActiveAccountBanner();
+                closeCreateAccountModal();
+                calculateGlobalBalances();
+                populateYearFilterOptions();
+                loadTableData();
+            } catch (error) {
+                console.error("Error creating account: ", error);
+            }
+        }
+
+        // Fetch accounts from Firebase
+        async function fetchAccountsFromFirebase() {
+            try {
+                const querySnapshot = await window.getDocs(window.collection(window.db, ACCOUNTS_COLLECTION));
+                accountsData = [];
+                querySnapshot.forEach((docSnap) => {
+                    accountsData.push({
+                        id: docSnap.id,
+                        ...docSnap.data()
+                    });
+                });
+
+                if (!activeAccountId && accountsData.length > 0) {
+                    activeAccountId = accountsData[0].id;
+                    localStorage.setItem('income_selectedAccount', activeAccountId);
+                } else if (activeAccountId && !accountsData.some(acc => acc.id === activeAccountId)) {
+                    activeAccountId = accountsData.length > 0 ? accountsData[0].id : "";
+                    localStorage.setItem('income_selectedAccount', activeAccountId);
+                }
+
+                populateAccountDropdown();
+                updateActiveAccountBanner();
+            } catch (error) {
+                console.error("Error fetching accounts: ", error);
+            }
+        }
+
+        // Populate Account Dropdown
+        function populateAccountDropdown() {
+            const select = document.getElementById('accountFilter');
+            select.innerHTML = '<option value="">-- Select Account --</option>';
+
+            accountsData.forEach(acc => {
+                const opt = document.createElement('option');
+                opt.value = acc.id;
+                opt.textContent = `${acc.name} (${acc.sourceOfIncome})`;
+                if (acc.id === activeAccountId) {
+                    opt.selected = true;
+                }
+                select.appendChild(opt);
+            });
+        }
+
+        // Handle Account Switch
+        function handleAccountChange() {
+            activeAccountId = document.getElementById('accountFilter').value;
+            localStorage.setItem('income_selectedAccount', activeAccountId);
+            updateActiveAccountBanner();
+            calculateGlobalBalances();
+            populateYearFilterOptions();
+            loadTableData();
+        }
+
+        // Update active account details banner
+        function updateActiveAccountBanner() {
+            const banner = document.getElementById('activeAccountBanner');
+            const acc = accountsData.find(a => a.id === activeAccountId);
+
+            if (acc) {
+                document.getElementById('bannerAccountName').textContent = acc.name;
+                document.getElementById('bannerAccountSource').textContent = acc.sourceOfIncome;
+                document.getElementById('bannerAccountDate').textContent = acc.creatingAccountDate;
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        // Get rows belonging to currently selected account
+        function getActiveAccountEntries() {
+            if (!activeAccountId) return [];
+            return applicationData.filter(item => item.accountId === activeAccountId);
+        }
+
+        // Populate Year Dropdown dynamically + current year (scoped to active account)
+        function populateYearFilterOptions() {
+            const yearSelect = document.getElementById('yearFilter');
+            const savedYear = localStorage.getItem('income_selectedYear') || yearSelect.value;
+            const accountEntries = getActiveAccountEntries();
+            
+            let yearsSet = new Set();
+            yearsSet.add(String(new Date().getFullYear()));
+
+            accountEntries.forEach(item => {
+                if (item.date && item.date.includes('/')) {
+                    let parts = item.date.split('/');
+                    if (parts.length === 3 && parts[2].length === 4) {
+                        yearsSet.add(parts[2]);
+                    }
+                }
+            });
+
+            let years = Array.from(yearsSet).sort((a, b) => a - b);
+
+            yearSelect.innerHTML = '<option value="ALL">All Years</option>';
+            years.forEach(y => {
+                const opt = document.createElement('option');
+                opt.value = y;
+                opt.textContent = y;
+                yearSelect.appendChild(opt);
+            });
+
+            if (savedYear && (savedYear === 'ALL' || years.includes(savedYear))) {
+                yearSelect.value = savedYear;
+            } else {
+                yearSelect.value = 'ALL';
+            }
+        }
+
+        // Convert dd/mm/yyyy to timestamp for chronological sorting
+        function convertToTimestamp(dateStr) {
+            if (!dateStr || dateStr.trim() === "") return Number.MAX_SAFE_INTEGER;
+            if (dateStr.includes('/')) {
+                let p = dateStr.split('/');
+                if (p.length === 3) {
+                    return new Date(`${p[2]}-${p[1]}-${p[0]}T00:00:00`).getTime();
+                }
+            }
+            return Number.MAX_SAFE_INTEGER;
+        }
+
+        // Calculate running balance separately per account (Amount Received - Used)
+        function calculateGlobalBalances() {
+            const accountEntries = getActiveAccountEntries();
+            accountEntries.sort((a, b) => convertToTimestamp(a.date) - convertToTimestamp(b.date));
+
+            let runningBalance = 0;
+            accountEntries.forEach(item => {
+                let received = parseFloat(item.received) || 0;
+                let used = parseFloat(item.used) || 0;
+
+                runningBalance = runningBalance + received - used;
+                item.balance = String(runningBalance);
+            });
+        }
+
+        // Fetch records from Firebase
+        async function fetchDataFromFirebase() {
+            try {
+                const querySnapshot = await window.getDocs(window.collection(window.db, INCOME_COLLECTION));
+                applicationData = [];
+                querySnapshot.forEach((docSnap) => {
+                    applicationData.push({
+                        id: docSnap.id,
+                        ...docSnap.data()
+                    });
+                });
+                calculateGlobalBalances();
+                populateYearFilterOptions();
+                loadTableData();
+            } catch (error) {
+                console.error("Error fetching data from Firebase: ", error);
+            }
+        }
+
+        // Add a new blank row for the active account
+        async function addNewRowToFirebase() {
+            if (!activeAccountId) {
+                alert("Please create or select an account first.");
+                return;
+            }
+
+            const newEntry = {
+                accountId: activeAccountId,
+                date: "",
+                received: "",
+                used: "",
+                balance: "0",
+                remarks: ""
+            };
+
+            try {
+                const docRef = await window.addDoc(window.collection(window.db, INCOME_COLLECTION), newEntry);
+                newEntry.id = docRef.id;
+                applicationData.push(newEntry);
+                calculateGlobalBalances();
+                populateYearFilterOptions();
+                loadTableData();
+            } catch (error) {
+                console.error("Error adding document: ", error);
+            }
+        }
+
+        // Render a single row in the table
+        function createRowElement(item) {
+            const tbody = document.getElementById('tableBody');
+            const row = document.createElement('tr');
+            row.setAttribute('data-id', item.id);
+
+            const dateVal = item.date || '';
+            const received = item.received || '';
+            const used = item.used || '';
+            const balance = item.balance || '0';
+            const remarks = item.remarks || '';
+
+            const dateLocked = dateVal !== '' ? 'readonly' : '';
+            const receivedLocked = received !== '' ? 'readonly' : '';
+            const usedLocked = used !== '' ? 'readonly' : '';
+            const remarksLocked = remarks !== '' ? 'readonly' : '';
+
+            const dateInputType = dateVal !== '' ? 'text' : 'date';
+
+            row.innerHTML = `
+                <td>
+                    <input type="${dateInputType}" 
+                           value="${dateVal}" 
+                           ${dateLocked} 
+                           placeholder="dd/mm/yyyy"
+                           class="border border-blue-900 p-1.5 text-xs w-full date-input rounded" 
+                           onblur="handleDateLockAndSave(this)">
+                </td>
+                <td>
+                    <input type="number" 
+                           step="any"
+                           value="${received}" 
+                           ${receivedLocked} 
+                           placeholder="0" 
+                           class="border border-blue-900 p-1.5 text-xs w-full received-input rounded" 
+                           oninput="handleLiveCalculation()" 
+                           onblur="lockAndSaveInput(this)">
+                </td>
+                <td>
+                    <input type="number" 
+                           step="any"
+                           value="${used}" 
+                           ${usedLocked} 
+                           placeholder="0" 
+                           class="border border-blue-900 p-1.5 text-xs w-full used-input rounded" 
+                           oninput="handleLiveCalculation()" 
+                           onblur="lockAndSaveInput(this)">
+                </td>
+                <td>
+                    <span class="balance-display font-bold text-xs text-blue-900">${balance}</span>
+                </td>
+                <td>
+                    <input type="text" 
+                           value="${remarks}" 
+                           ${remarksLocked} 
+                           placeholder="Enter details..." 
+                           class="border border-blue-900 p-1.5 text-xs w-full remarks-input rounded" 
+                           onblur="lockAndSaveInput(this)">
+                </td>
+                <td class="text-center">
+                    <button onclick="deleteRowFromFirebase(this)" class="text-red-600 font-bold text-xs hover:underline">
+                        Delete
+                    </button>
+                </td>
+            `;
+
+            tbody.appendChild(row);
+        }
+
+        // Convert yyyy-mm-dd from HTML date picker to dd/mm/yyyy, lock it, and save when clicking outside (onblur)
+        function handleDateLockAndSave(input) {
+            if (input.hasAttribute('readonly')) return;
+
+            let val = input.value.trim();
+            if (val !== '') {
+                if (val.includes('-')) {
+                    let parts = val.split('-');
+                    if (parts.length === 3) {
+                        val = `${parts[2]}/${parts[1]}/${parts[0]}`;
+                    }
+                }
+                input.type = 'text';
+                input.value = val;
+                input.setAttribute('readonly', true);
+                updateRowData(input);
+            }
+        }
+
+        // Lock number/text fields and save when clicking outside (onblur)
+        function lockAndSaveInput(input) {
+            if (input.hasAttribute('readonly')) return;
+
+            if (input.value.trim() !== '') {
+                input.setAttribute('readonly', true);
+                updateRowData(input);
+            }
+        }
+
+        // Live balance update while typing numbers
+        function handleLiveCalculation() {
+            const rows = document.querySelectorAll('#tableBody tr');
+            rows.forEach(row => {
+                const id = row.getAttribute('data-id');
+                const item = applicationData.find(d => d.id === id);
+                if (item) {
+                    const receivedInput = row.querySelector('.received-input');
+                    const usedInput = row.querySelector('.used-input');
+                    item.received = receivedInput && receivedInput.value !== '' ? String(parseFloat(receivedInput.value) || 0) : '';
+                    item.used = usedInput && usedInput.value !== '' ? String(parseFloat(usedInput.value) || 0) : '';
+                }
+            });
+
+            calculateGlobalBalances();
+
+            rows.forEach(row => {
+                const id = row.getAttribute('data-id');
+                const item = applicationData.find(d => d.id === id);
+                if (item) {
+                    const balanceDisplay = row.querySelector('.balance-display');
+                    if (balanceDisplay) {
+                        balanceDisplay.textContent = item.balance;
+                    }
+                }
+            });
+        }
+
+        // Update row data in local state and Firebase
+        async function updateRowData(element) {
+            const row = element.closest('tr');
+            const id = row.getAttribute('data-id');
+
+            const dateInput = row.querySelector('.date-input');
+            const receivedInput = row.querySelector('.received-input');
+            const usedInput = row.querySelector('.used-input');
+            const remarksInput = row.querySelector('.remarks-input');
+
+            const dateVal = dateInput ? dateInput.value.trim() : '';
+            const receivedVal = receivedInput && receivedInput.value !== '' ? String(parseFloat(receivedInput.value) || 0) : '';
+            const usedVal = usedInput && usedInput.value !== '' ? String(parseFloat(usedInput.value) || 0) : '';
+            const remarksVal = remarksInput ? remarksInput.value.trim() : '';
+
+            const index = applicationData.findIndex(item => item.id === id);
+            if (index !== -1) {
+                applicationData[index].date = dateVal;
+                applicationData[index].received = receivedVal;
+                applicationData[index].used = usedVal;
+                applicationData[index].remarks = remarksVal;
+            }
+
+            calculateGlobalBalances();
+            populateYearFilterOptions();
+            loadTableData();
+
+            try {
+                if (id) {
+                    const itemToUpdate = applicationData.find(item => item.id === id);
+                    if (itemToUpdate) {
+                        const docRef = window.doc(window.db, INCOME_COLLECTION, id);
+                        await window.updateDoc(docRef, {
+                            accountId: itemToUpdate.accountId,
+                            date: itemToUpdate.date,
+                            received: itemToUpdate.received,
+                            used: itemToUpdate.used,
+                            balance: itemToUpdate.balance,
+                            remarks: itemToUpdate.remarks
+                        });
+                    }
+                }
+            } catch (error) {
+                console.error("Error updating document: ", error);
+            }
+        }
+
+        // Delete row with English confirmation dialog
+        async function deleteRowFromFirebase(btn) {
+            const confirmation = confirm("Are you sure you want to delete this record? This action cannot be undone.");
+            if (!confirmation) {
+                return;
+            }
+
+            const row = btn.closest('tr');
+            const id = row.getAttribute('data-id');
+
+            try {
+                if (id) {
+                    await window.deleteDoc(window.doc(window.db, INCOME_COLLECTION, id));
+                }
+                applicationData = applicationData.filter(item => item.id !== id);
+                calculateGlobalBalances();
+                populateYearFilterOptions();
+                loadTableData();
+            } catch (error) {
+                console.error("Error deleting document: ", error);
+            }
+        }
+
+        // Load filtered rows into the table for active account
+        function loadTableData() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            if (!activeAccountId) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center text-gray-600 py-6 font-medium">
+                            Please click "Create Account" to create a profile and start entering data.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            const selectedMonth = document.getElementById('monthFilter').value;
+            const selectedYear = document.getElementById('yearFilter').value;
+
+            const accountEntries = getActiveAccountEntries();
+            accountEntries.sort((a, b) => convertToTimestamp(a.date) - convertToTimestamp(b.date));
+
+            accountEntries.forEach(item => {
+                if (!item.date || item.date.trim() === "") {
+                    createRowElement(item);
+                    return;
+                }
+
+                if (item.date.includes('/')) {
+                    let parts = item.date.split('/');
+                    if (parts.length === 3) {
+                        let itemMonth = parts[1];
+                        let itemYear = parts[2];
+
+                        let matchesMonth = (selectedMonth === 'ALL' || itemMonth === selectedMonth);
+                        let matchesYear = (selectedYear === 'ALL' || itemYear === selectedYear);
+
+                        if (matchesMonth && matchesYear) {
+                            createRowElement(item);
+                        }
+                    }
+                }
+            });
+        }
+
+        // Download currently selected account + month & year data as MS Word (.doc) file
+        function downloadAsWord() {
+            const acc = accountsData.find(a => a.id === activeAccountId);
+            const selectedMonthSelect = document.getElementById('monthFilter');
+            const selectedMonth = selectedMonthSelect.value;
+            const selectedMonthText = selectedMonthSelect.options[selectedMonthSelect.selectedIndex].text;
+            const selectedYear = document.getElementById('yearFilter').value;
+
+            const accName = acc ? acc.name : "All Accounts";
+            const accSource = acc ? acc.sourceOfIncome : "N/A";
+            const accCreatedDate = acc ? acc.creatingAccountDate : "N/A";
+
+            let htmlHeader = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' 
+                      xmlns:w='urn:schemas-microsoft-com:office:word' 
+                      xmlns='http://www.w3.org/TR/REC-html40'>
+                <head>
+                    <meta charset='utf-8'>
+                    <title>OTHER INCOME SOURCE</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; font-size: 11pt; }
+                        h2 { text-align: center; color: #1e3a8a; text-transform: uppercase; margin-bottom: 5px; }
+                        p.sub { text-align: center; color: #333; font-size: 10pt; margin-top: 0; }
+                        .meta { margin-top: 12px; margin-bottom: 12px; font-size: 10pt; }
+                        table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+                        th, td { border: 1px solid #1e3a8a; padding: 8px; text-align: left; }
+                        th { background-color: #1e3a8a; color: white; text-transform: uppercase; }
+                    </style>
+                </head>
+                <body>
+                    <h2>OTHER INCOME SOURCE</h2>
+                    <p class="sub">Period: ${selectedMonthText} - ${selectedYear === 'ALL' ? 'All Years' : selectedYear}</p>
+                    <div class="meta">
+                        <strong>Name:</strong> ${accName} &nbsp;|&nbsp;
+                        <strong>Source Of Income:</strong> ${accSource} &nbsp;|&nbsp;
+                        <strong>Creating Account Date:</strong> ${accCreatedDate}
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Amount Received</th>
+                                <th>Used</th>
+                                <th>Balance</th>
+                                <th>Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            `;
+
+            let htmlBody = "";
+
+            const accountEntries = getActiveAccountEntries();
+            accountEntries.forEach(item => {
+                let showRow = false;
+                if (item.date && item.date.includes('/')) {
+                    let parts = item.date.split('/');
+                    if (parts.length === 3) {
+                        let itemMonth = parts[1];
+                        let itemYear = parts[2];
+
+                        let matchesMonth = (selectedMonth === 'ALL' || itemMonth === selectedMonth);
+                        let matchesYear = (selectedYear === 'ALL' || itemYear === selectedYear);
+
+                        if (matchesMonth && matchesYear) {
+                            showRow = true;
+                        }
+                    }
+                }
+
+                if (showRow) {
+                    htmlBody += `
+                        <tr>
+                            <td>${item.date || ''}</td>
+                            <td>${item.received || '0'}</td>
+                            <td>${item.used || '0'}</td>
+                            <td>${item.balance || '0'}</td>
+                            <td>${item.remarks || ''}</td>
+                        </tr>
+                    `;
+                }
+            });
+
+            let htmlFooter = `
+                        </tbody>
+                    </table>
+                </body>
+                </html>
+            `;
+
+            let sourceHTML = htmlHeader + htmlBody + htmlFooter;
+            let blob = new Blob(['\ufeff' + sourceHTML], { type: 'application/msword' });
+            let url = URL.createObjectURL(blob);
+            let a = document.createElement('a');
+            const safeName = accName.replace(/[^a-zA-Z0-9_-]/g, '_');
+            a.href = url;
+            a.download = `Other_Income_${safeName}_${selectedMonthText}_${selectedYear}.doc`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+    </script>
+</body>
+</html>
