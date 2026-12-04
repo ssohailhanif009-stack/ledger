@@ -44,14 +44,14 @@
     <div class="max-w-7xl mx-auto">
         <!-- Main Heading with Navy Blue Shade & Back Button -->
         <div class="relative mb-6 bg-blue-900 text-white py-3 px-4 rounded shadow flex items-center justify-between">
-            <a href="index.html" onclick="history.back(); return false;" class="hidden md:inline-block bg-white text-blue-900 px-3 py-1 text-xs font-bold uppercase rounded hover:bg-gray-200 transition">
+            <a href="index.html" class="inline-block bg-white text-blue-900 px-3 py-1 text-xs font-bold uppercase rounded hover:bg-gray-200 transition">
                 &larr; Back
             </a>
-            
-            <h1 class="text-center text-xl font-bold uppercase tracking-wide flex-1">
+
+            <h1 class="text-center text-lg md:text-xl font-bold uppercase tracking-wide flex-1">
                 OTHER INCOME SOURCE
             </h1>
-            
+
             <!-- Spacer to align title center on desktop -->
             <div class="hidden md:block w-16"></div>
         </div>
@@ -180,9 +180,10 @@
         </div>
     </div>
 
-    <!-- Firebase SDK Integration & Firestore setup -->
+    <!-- Firebase SDK Integration & Firestore setup (No localStorage used) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-analytics.js";
         import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
         const firebaseConfig = {
@@ -196,6 +197,7 @@
         };
 
         const app = initializeApp(firebaseConfig);
+        getAnalytics(app);
         const db = getFirestore(app);
 
         window.db = db;
@@ -207,7 +209,6 @@
         window.doc = doc;
 
         window.addEventListener('DOMContentLoaded', async () => {
-            restoreSavedFilters();
             await fetchAccountsFromFirebase();
             await fetchDataFromFirebase();
         });
@@ -216,32 +217,17 @@
     <script>
         let accountsData = [];
         let applicationData = [];
-        let activeAccountId = localStorage.getItem('income_selectedAccount') || "";
+        let activeAccountId = "";
+        let selectedMonthFilter = "ALL";
+        let selectedYearFilter = "ALL";
 
         const ACCOUNTS_COLLECTION = "otherIncomeAccounts";
         const INCOME_COLLECTION = "otherIncomeData";
 
-        // Restore Month & Year from localStorage so it stays the same on refresh/reopen
-        function restoreSavedFilters() {
-            const savedMonth = localStorage.getItem('income_selectedMonth');
-            const savedYear = localStorage.getItem('income_selectedYear');
-
-            if (savedMonth) {
-                document.getElementById('monthFilter').value = savedMonth;
-            }
-            if (savedYear) {
-                document.getElementById('yearFilter').setAttribute('data-saved-year', savedYear);
-            }
-        }
-
-        // Save selected Month & Year to localStorage
+        // Update active filters in memory (no localStorage)
         function handleFilterChange() {
-            const selectedMonth = document.getElementById('monthFilter').value;
-            const selectedYear = document.getElementById('yearFilter').value;
-
-            localStorage.setItem('income_selectedMonth', selectedMonth);
-            localStorage.setItem('income_selectedYear', selectedYear);
-
+            selectedMonthFilter = document.getElementById('monthFilter').value;
+            selectedYearFilter = document.getElementById('yearFilter').value;
             loadTableData();
         }
 
@@ -273,7 +259,7 @@
             return isoDateStr;
         }
 
-        // Save new account to Firebase and switch to it
+        // Save new account directly to Firebase and switch to it
         async function saveNewAccount(event) {
             event.preventDefault();
 
@@ -296,7 +282,6 @@
                 accountsData.push(newAccount);
 
                 activeAccountId = docRef.id;
-                localStorage.setItem('income_selectedAccount', activeAccountId);
 
                 populateAccountDropdown();
                 updateActiveAccountBanner();
@@ -309,7 +294,7 @@
             }
         }
 
-        // Fetch accounts from Firebase
+        // Fetch accounts directly from Firebase
         async function fetchAccountsFromFirebase() {
             try {
                 const querySnapshot = await window.getDocs(window.collection(window.db, ACCOUNTS_COLLECTION));
@@ -323,10 +308,8 @@
 
                 if (!activeAccountId && accountsData.length > 0) {
                     activeAccountId = accountsData[0].id;
-                    localStorage.setItem('income_selectedAccount', activeAccountId);
                 } else if (activeAccountId && !accountsData.some(acc => acc.id === activeAccountId)) {
                     activeAccountId = accountsData.length > 0 ? accountsData[0].id : "";
-                    localStorage.setItem('income_selectedAccount', activeAccountId);
                 }
 
                 populateAccountDropdown();
@@ -355,7 +338,6 @@
         // Handle Account Switch
         function handleAccountChange() {
             activeAccountId = document.getElementById('accountFilter').value;
-            localStorage.setItem('income_selectedAccount', activeAccountId);
             updateActiveAccountBanner();
             calculateGlobalBalances();
             populateYearFilterOptions();
@@ -386,9 +368,8 @@
         // Populate Year Dropdown dynamically + current year (scoped to active account)
         function populateYearFilterOptions() {
             const yearSelect = document.getElementById('yearFilter');
-            const savedYear = localStorage.getItem('income_selectedYear') || yearSelect.value;
             const accountEntries = getActiveAccountEntries();
-            
+
             let yearsSet = new Set();
             yearsSet.add(String(new Date().getFullYear()));
 
@@ -411,9 +392,10 @@
                 yearSelect.appendChild(opt);
             });
 
-            if (savedYear && (savedYear === 'ALL' || years.includes(savedYear))) {
-                yearSelect.value = savedYear;
+            if (selectedYearFilter && (selectedYearFilter === 'ALL' || years.includes(selectedYearFilter))) {
+                yearSelect.value = selectedYearFilter;
             } else {
+                selectedYearFilter = 'ALL';
                 yearSelect.value = 'ALL';
             }
         }
@@ -445,7 +427,7 @@
             });
         }
 
-        // Fetch records from Firebase
+        // Fetch records directly from Firebase
         async function fetchDataFromFirebase() {
             try {
                 const querySnapshot = await window.getDocs(window.collection(window.db, INCOME_COLLECTION));
@@ -464,7 +446,7 @@
             }
         }
 
-        // Add a new blank row for the active account
+        // Add a new blank row directly to Firebase for the active account
         async function addNewRowToFirebase() {
             if (!activeAccountId) {
                 alert("Please create or select an account first.");
@@ -618,7 +600,7 @@
             });
         }
 
-        // Update row data in local state and Firebase
+        // Update row data in Firebase
         async function updateRowData(element) {
             const row = element.closest('tr');
             const id = row.getAttribute('data-id');
@@ -665,7 +647,7 @@
             }
         }
 
-        // Delete row with English confirmation dialog
+        // Delete row from Firebase with confirmation dialog
         async function deleteRowFromFirebase(btn) {
             const confirmation = confirm("Are you sure you want to delete this record? This action cannot be undone.");
             if (!confirmation) {
@@ -833,6 +815,7 @@
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
+            URL.revokeObjectURL(url);
         }
     </script>
 </body>
