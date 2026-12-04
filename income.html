@@ -44,7 +44,7 @@
     <div class="max-w-7xl mx-auto">
         <!-- Main Heading with Navy Blue Shade & Back Button -->
         <div class="relative mb-6 bg-blue-900 text-white py-3 px-4 rounded shadow flex items-center justify-between">
-            <a href="index.html" class="inline-block bg-white text-blue-900 px-3 py-1 text-xs font-bold uppercase rounded hover:bg-gray-200 transition">
+            <a href="./index.html" onclick="goToMainPage(event)" class="inline-block bg-white text-blue-900 px-3 py-1 text-xs font-bold uppercase rounded hover:bg-gray-200 transition">
                 &larr; Back
             </a>
 
@@ -67,8 +67,8 @@
                     </select>
                 </div>
 
-                <!-- Month Filter -->
-                <div class="flex items-center gap-1">
+                <!-- Month Filter (Hidden until an account is selected) -->
+                <div id="monthFilterWrapper" class="hidden items-center gap-1">
                     <label for="monthFilter" class="font-bold text-xs uppercase text-blue-900">Month:</label>
                     <select id="monthFilter" class="border border-blue-900 px-2 py-1 text-xs bg-white rounded font-semibold" onchange="handleFilterChange()">
                         <option value="ALL">All Months</option>
@@ -87,8 +87,8 @@
                     </select>
                 </div>
 
-                <!-- Year Filter -->
-                <div class="flex items-center gap-1">
+                <!-- Year Filter (Hidden until an account is selected) -->
+                <div id="yearFilterWrapper" class="hidden items-center gap-1">
                     <label for="yearFilter" class="font-bold text-xs uppercase text-blue-900">Year:</label>
                     <select id="yearFilter" class="border border-blue-900 px-2 py-1 text-xs bg-white rounded font-semibold" onchange="handleFilterChange()">
                         <option value="ALL">All Years</option>
@@ -217,15 +217,12 @@
         window.where = where;
 
         window.addEventListener('DOMContentLoaded', async () => {
-            try {
-                localStorage.clear();
-                sessionStorage.clear();
-            } catch (e) {}
-
-            // Ensure no account is auto-opened when income.html opens
+            // Always start with no account selected and no month/year shown until user selects an account
             activeAccountId = "";
+            selectedMonthFilter = "ALL";
+            selectedYearFilter = "ALL";
+            updateFilterVisibility();
 
-            await fetchSavedFilterFromFirebase();
             await fetchAccountsFromFirebase();
             await fetchDataFromFirebase();
         });
@@ -240,55 +237,115 @@
 
         const ACCOUNTS_COLLECTION = "otherIncomeAccounts";
         const INCOME_COLLECTION = "otherIncomeData";
-        const SETTINGS_COLLECTION = "otherIncomeSettings";
-        const FILTER_DOC_ID = "filterState";
 
-        // Fetch saved Month & Year filter directly from Firebase
-        async function fetchSavedFilterFromFirebase() {
-            try {
-                const filterDocRef = window.doc(window.db, SETTINGS_COLLECTION, FILTER_DOC_ID);
-                const filterSnap = await window.getDoc(filterDocRef);
+        // Navigate directly to main buttons page (index.html) without logging out
+        function goToMainPage(event) {
+            if (event) {
+                event.preventDefault();
+            }
+            window.location.href = "./index.html";
+        }
 
-                if (filterSnap.exists()) {
-                    const data = filterSnap.data();
-                    if (data.selectedMonthFilter) {
-                        selectedMonthFilter = data.selectedMonthFilter;
-                    }
-                    if (data.selectedYearFilter) {
-                        selectedYearFilter = data.selectedYearFilter;
-                    }
-                }
+        // Show Month and Year dropdowns only when an account is selected
+        function updateFilterVisibility() {
+            const monthWrapper = document.getElementById('monthFilterWrapper');
+            const yearWrapper = document.getElementById('yearFilterWrapper');
 
-                const monthSelect = document.getElementById('monthFilter');
-                if (monthSelect) {
-                    monthSelect.value = selectedMonthFilter;
-                }
+            if (activeAccountId) {
+                monthWrapper.classList.remove('hidden');
+                monthWrapper.classList.add('flex');
+                yearWrapper.classList.remove('hidden');
+                yearWrapper.classList.add('flex');
+            } else {
+                monthWrapper.classList.add('hidden');
+                monthWrapper.classList.remove('flex');
+                yearWrapper.classList.add('hidden');
+                yearWrapper.classList.remove('flex');
+                document.getElementById('monthFilter').value = "ALL";
+                document.getElementById('yearFilter').innerHTML = '<option value="ALL">All Years</option>';
+                document.getElementById('yearFilter').value = "ALL";
+            }
+        }
 
+        // Apply saved Month & Year for the currently selected account directly from Firebase account record
+        async function applyAccountFilterFromFirebase(accountId) {
+            if (!accountId) {
+                selectedMonthFilter = "ALL";
+                selectedYearFilter = "ALL";
+                document.getElementById('monthFilter').value = "ALL";
                 populateYearFilterOptions();
-            } catch (error) {
-                console.error("Error fetching saved filter from Firebase: ", error);
+                return;
             }
-        }
 
-        // Save selected Month & Year directly to Firebase until changed manually
-        async function saveFilterToFirebase() {
+            let monthVal = "ALL";
+            let yearVal = "ALL";
+
             try {
-                const filterDocRef = window.doc(window.db, SETTINGS_COLLECTION, FILTER_DOC_ID);
-                await window.setDoc(filterDocRef, {
-                    selectedMonthFilter: selectedMonthFilter,
-                    selectedYearFilter: selectedYearFilter
-                }, { merge: true });
+                const accDocRef = window.doc(window.db, ACCOUNTS_COLLECTION, accountId);
+                const accSnap = await window.getDoc(accDocRef);
+                if (accSnap.exists()) {
+                    const accDocData = accSnap.data();
+                    if (accDocData.savedMonthFilter) {
+                        monthVal = accDocData.savedMonthFilter;
+                    }
+                    if (accDocData.savedYearFilter) {
+                        yearVal = accDocData.savedYearFilter;
+                    }
+
+                    const localAccIndex = accountsData.findIndex(a => a.id === accountId);
+                    if (localAccIndex !== -1) {
+                        accountsData[localAccIndex].savedMonthFilter = monthVal;
+                        accountsData[localAccIndex].savedYearFilter = yearVal;
+                    }
+                }
             } catch (error) {
-                console.error("Error saving filter to Firebase: ", error);
+                console.error("Error fetching account month/year from Firebase: ", error);
+                const localAcc = accountsData.find(a => a.id === accountId);
+                if (localAcc) {
+                    monthVal = localAcc.savedMonthFilter || "ALL";
+                    yearVal = localAcc.savedYearFilter || "ALL";
+                }
+            }
+
+            selectedMonthFilter = monthVal;
+            selectedYearFilter = yearVal;
+
+            const monthSelect = document.getElementById('monthFilter');
+            if (monthSelect) {
+                monthSelect.value = selectedMonthFilter;
+            }
+
+            populateYearFilterOptions();
+        }
+
+        // Save selected Month & Year directly to the active account's document in Firebase
+        async function saveAccountFilterToFirebase() {
+            if (!activeAccountId) return;
+
+            try {
+                const accDocRef = window.doc(window.db, ACCOUNTS_COLLECTION, activeAccountId);
+                await window.setDoc(accDocRef, {
+                    savedMonthFilter: selectedMonthFilter,
+                    savedYearFilter: selectedYearFilter
+                }, { merge: true });
+
+                const localAccIndex = accountsData.findIndex(a => a.id === activeAccountId);
+                if (localAccIndex !== -1) {
+                    accountsData[localAccIndex].savedMonthFilter = selectedMonthFilter;
+                    accountsData[localAccIndex].savedYearFilter = selectedYearFilter;
+                }
+            } catch (error) {
+                console.error("Error saving account filter to Firebase: ", error);
             }
         }
 
-        // Update active filters and save directly in Firebase
+        // Update active filters for current account and save directly in Firebase
         async function handleFilterChange() {
+            if (!activeAccountId) return;
             selectedMonthFilter = document.getElementById('monthFilter').value;
             selectedYearFilter = document.getElementById('yearFilter').value;
             loadTableData();
-            await saveFilterToFirebase();
+            await saveAccountFilterToFirebase();
         }
 
         // Open Create Account Modal
@@ -333,7 +390,9 @@
             const newAccount = {
                 name,
                 sourceOfIncome,
-                creatingAccountDate
+                creatingAccountDate,
+                savedMonthFilter: "ALL",
+                savedYearFilter: "ALL"
             };
 
             try {
@@ -342,12 +401,16 @@
                 accountsData.push(newAccount);
 
                 activeAccountId = docRef.id;
+                selectedMonthFilter = "ALL";
+                selectedYearFilter = "ALL";
 
+                updateFilterVisibility();
                 populateAccountDropdown();
                 updateActiveAccountBanner();
                 closeCreateAccountModal();
                 calculateGlobalBalances();
                 populateYearFilterOptions();
+                document.getElementById('monthFilter').value = selectedMonthFilter;
                 loadTableData();
             } catch (error) {
                 console.error("Error creating account: ", error);
@@ -392,7 +455,10 @@
                 applicationData = applicationData.filter(item => item.accountId !== accountIdToRemove);
 
                 activeAccountId = "";
+                selectedMonthFilter = "ALL";
+                selectedYearFilter = "ALL";
 
+                updateFilterVisibility();
                 populateAccountDropdown();
                 updateActiveAccountBanner();
                 calculateGlobalBalances();
@@ -404,7 +470,7 @@
             }
         }
 
-        // Fetch accounts directly from Firebase (no account auto-selected on initial load)
+        // Fetch accounts directly from Firebase
         async function fetchAccountsFromFirebase() {
             try {
                 const querySnapshot = await window.getDocs(window.collection(window.db, ACCOUNTS_COLLECTION));
@@ -420,6 +486,7 @@
                     activeAccountId = "";
                 }
 
+                updateFilterVisibility();
                 populateAccountDropdown();
                 updateActiveAccountBanner();
             } catch (error) {
@@ -441,15 +508,27 @@
                 }
                 select.appendChild(opt);
             });
+
+            if (!activeAccountId) {
+                select.value = "";
+            }
         }
 
-        // Handle Account Switch (opens selected account using saved Month & Year from Firebase)
-        function handleAccountChange() {
+        // Handle Account Switch and restore its saved Month & Year from Firebase
+        async function handleAccountChange() {
             activeAccountId = document.getElementById('accountFilter').value;
-            document.getElementById('monthFilter').value = selectedMonthFilter;
+            updateFilterVisibility();
             updateActiveAccountBanner();
+
+            if (!activeAccountId) {
+                selectedMonthFilter = "ALL";
+                selectedYearFilter = "ALL";
+                loadTableData();
+                return;
+            }
+
+            await applyAccountFilterFromFirebase(activeAccountId);
             calculateGlobalBalances();
-            populateYearFilterOptions();
             loadTableData();
         }
 
@@ -474,9 +553,17 @@
             return applicationData.filter(item => item.accountId === activeAccountId);
         }
 
-        // Populate Year Dropdown dynamically + current year (scoped to active account + saved year)
+        // Populate Year Dropdown dynamically + current year (scoped to active account)
         function populateYearFilterOptions() {
             const yearSelect = document.getElementById('yearFilter');
+
+            if (!activeAccountId) {
+                yearSelect.innerHTML = '<option value="ALL">All Years</option>';
+                selectedYearFilter = 'ALL';
+                yearSelect.value = 'ALL';
+                return;
+            }
+
             const accountEntries = getActiveAccountEntries();
 
             let yearsSet = new Set();
@@ -792,7 +879,7 @@
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="6" class="text-center text-gray-600 py-6 font-medium">
-                            Please select an account from "Account" dropdown or click "Create Account" to view data.
+                            Please select an account from the dropdown or click "Create Account" to view and enter data.
                         </td>
                     </tr>
                 `;
