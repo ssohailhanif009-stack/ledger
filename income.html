@@ -56,7 +56,7 @@
             <div class="hidden md:block w-16"></div>
         </div>
 
-        <!-- Top Controls: Account Selection, Create Account, Month & Year Filters & Actions -->
+        <!-- Top Controls: Account Selection, Create Account, Remove Account, Month & Year Filters & Actions -->
         <div class="flex flex-wrap items-center justify-between gap-4 mb-4 bg-blue-50 p-3 border border-blue-900 rounded">
             <div class="flex flex-wrap items-center gap-3">
                 <!-- Active Account Selector -->
@@ -100,6 +100,10 @@
                 <!-- Create Account Button -->
                 <button onclick="openCreateAccountModal()" class="bg-blue-900 text-white px-4 py-1.5 text-xs uppercase font-semibold rounded hover:bg-blue-800 transition shadow-sm">
                     Create Account
+                </button>
+                <!-- Remove Account Button -->
+                <button onclick="removeSelectedAccount()" class="bg-red-700 text-white px-4 py-1.5 text-xs uppercase font-semibold rounded hover:bg-red-800 transition shadow-sm">
+                    Remove Account
                 </button>
                 <!-- Download Word Button -->
                 <button onclick="downloadAsWord()" class="bg-green-700 text-white px-4 py-1.5 text-xs uppercase font-semibold rounded hover:bg-green-800 transition shadow-sm">
@@ -180,11 +184,11 @@
         </div>
     </div>
 
-    <!-- Firebase SDK Integration & Firestore setup (No localStorage used) -->
+    <!-- Firebase SDK Integration & Firestore setup (100% Firebase, zero localStorage usage) -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
         import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-analytics.js";
-        import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+        import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyBNDifUQOSYt_nQSeL_ZIxXhfNzTGQJGdA",
@@ -207,8 +211,15 @@
         window.updateDoc = updateDoc;
         window.deleteDoc = deleteDoc;
         window.doc = doc;
+        window.query = query;
+        window.where = where;
 
         window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                localStorage.clear();
+                sessionStorage.clear();
+            } catch (e) {}
+
             await fetchAccountsFromFirebase();
             await fetchDataFromFirebase();
         });
@@ -224,7 +235,7 @@
         const ACCOUNTS_COLLECTION = "otherIncomeAccounts";
         const INCOME_COLLECTION = "otherIncomeData";
 
-        // Update active filters in memory (no localStorage)
+        // Update active filters in memory (Firebase only)
         function handleFilterChange() {
             selectedMonthFilter = document.getElementById('monthFilter').value;
             selectedYearFilter = document.getElementById('yearFilter').value;
@@ -291,6 +302,56 @@
                 loadTableData();
             } catch (error) {
                 console.error("Error creating account: ", error);
+            }
+        }
+
+        // Remove selected account and all its linked income records from Firebase
+        async function removeSelectedAccount() {
+            if (!activeAccountId) {
+                alert("Please select an account to remove.");
+                return;
+            }
+
+            const selectedAcc = accountsData.find(a => a.id === activeAccountId);
+            const accLabel = selectedAcc ? `${selectedAcc.name} (${selectedAcc.sourceOfIncome})` : "this account";
+
+            const confirmed = confirm(`Are you sure you want to remove "${accLabel}" and all its income records? This action cannot be undone.`);
+            if (!confirmed) {
+                return;
+            }
+
+            const accountIdToRemove = activeAccountId;
+
+            try {
+                // Delete all income rows belonging to this account in Firestore
+                const q = window.query(
+                    window.collection(window.db, INCOME_COLLECTION),
+                    window.where("accountId", "==", accountIdToRemove)
+                );
+                const rowsSnapshot = await window.getDocs(q);
+                const deletePromises = [];
+                rowsSnapshot.forEach((rowDoc) => {
+                    deletePromises.push(window.deleteDoc(window.doc(window.db, INCOME_COLLECTION, rowDoc.id)));
+                });
+                await Promise.all(deletePromises);
+
+                // Delete the account document itself from Firestore
+                await window.deleteDoc(window.doc(window.db, ACCOUNTS_COLLECTION, accountIdToRemove));
+
+                // Update in-memory state from Firebase result
+                accountsData = accountsData.filter(acc => acc.id !== accountIdToRemove);
+                applicationData = applicationData.filter(item => item.accountId !== accountIdToRemove);
+
+                activeAccountId = accountsData.length > 0 ? accountsData[0].id : "";
+
+                populateAccountDropdown();
+                updateActiveAccountBanner();
+                calculateGlobalBalances();
+                populateYearFilterOptions();
+                loadTableData();
+            } catch (error) {
+                console.error("Error removing account from Firebase: ", error);
+                alert("Failed to remove account. Please try again.");
             }
         }
 
@@ -647,7 +708,7 @@
             }
         }
 
-        // Delete row from Firebase with confirmation dialog
+        // Delete row from Firebase with English confirmation dialog
         async function deleteRowFromFirebase(btn) {
             const confirmation = confirm("Are you sure you want to delete this record? This action cannot be undone.");
             if (!confirmation) {
