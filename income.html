@@ -188,7 +188,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
         import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-analytics.js";
-        import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+        import { getFirestore, collection, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyBNDifUQOSYt_nQSeL_ZIxXhfNzTGQJGdA",
@@ -207,6 +207,8 @@
         window.db = db;
         window.collection = collection;
         window.getDocs = getDocs;
+        window.getDoc = getDoc;
+        window.setDoc = setDoc;
         window.addDoc = addDoc;
         window.updateDoc = updateDoc;
         window.deleteDoc = deleteDoc;
@@ -220,6 +222,7 @@
                 sessionStorage.clear();
             } catch (e) {}
 
+            await fetchSavedFilterFromFirebase();
             await fetchAccountsFromFirebase();
             await fetchDataFromFirebase();
         });
@@ -234,12 +237,53 @@
 
         const ACCOUNTS_COLLECTION = "otherIncomeAccounts";
         const INCOME_COLLECTION = "otherIncomeData";
+        const SETTINGS_COLLECTION = "otherIncomeSettings";
+        const FILTER_DOC_ID = "filterState";
 
-        // Update active filters in memory (Firebase only)
-        function handleFilterChange() {
+        // Fetch saved Month & Year filter directly from Firebase
+        async function fetchSavedFilterFromFirebase() {
+            try {
+                const filterDocRef = window.doc(window.db, SETTINGS_COLLECTION, FILTER_DOC_ID);
+                const filterSnap = await window.getDoc(filterDocRef);
+
+                if (filterSnap.exists()) {
+                    const data = filterSnap.data();
+                    if (data.selectedMonthFilter) {
+                        selectedMonthFilter = data.selectedMonthFilter;
+                    }
+                    if (data.selectedYearFilter) {
+                        selectedYearFilter = data.selectedYearFilter;
+                    }
+                }
+
+                const monthSelect = document.getElementById('monthFilter');
+                if (monthSelect) {
+                    monthSelect.value = selectedMonthFilter;
+                }
+            } catch (error) {
+                console.error("Error fetching saved filter from Firebase: ", error);
+            }
+        }
+
+        // Save selected Month & Year directly to Firebase until changed manually
+        async function saveFilterToFirebase() {
+            try {
+                const filterDocRef = window.doc(window.db, SETTINGS_COLLECTION, FILTER_DOC_ID);
+                await window.setDoc(filterDocRef, {
+                    selectedMonthFilter: selectedMonthFilter,
+                    selectedYearFilter: selectedYearFilter
+                }, { merge: true });
+            } catch (error) {
+                console.error("Error saving filter to Firebase: ", error);
+            }
+        }
+
+        // Update active filters and save directly in Firebase
+        async function handleFilterChange() {
             selectedMonthFilter = document.getElementById('monthFilter').value;
             selectedYearFilter = document.getElementById('yearFilter').value;
             loadTableData();
+            await saveFilterToFirebase();
         }
 
         // Open Create Account Modal
@@ -442,6 +486,10 @@
                     }
                 }
             });
+
+            if (selectedYearFilter && selectedYearFilter !== 'ALL') {
+                yearsSet.add(selectedYearFilter);
+            }
 
             let years = Array.from(yearsSet).sort((a, b) => a - b);
 
